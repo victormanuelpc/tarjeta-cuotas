@@ -172,7 +172,7 @@ async function iniciar(u) {
     datos.escucharConfig((c) => { S.config = c; mostrar(true); }, mal),
     datos.escucharPagos((p) => { S.pagos = p; mostrar(); }, mal),
     datos.escucharCierres((c) => { S.cierres = c; mostrar(); }, mal),
-    datos.escucharRobot((r) => { S.robot = r; })
+    datos.escucharRobot((r) => { S.robot = r; const z = document.getElementById('estado-robot'); if (z) z.replaceWith(estadoRobot()); })
   ];
 }
 
@@ -503,6 +503,15 @@ function camposAcreedor(c) {
   };
 }
 
+function estadoRobot() {
+  const r = S.robot && S.robot.ultimaEjecucion, min = r ? Math.round((Date.now() - r) / 60000) : null;
+  return h('div', { id: 'estado-robot' },
+      h('p' + (min === null || min > 60 ? '.error' : ''), null, min === null ? 'Aún no se ha ejecutado. Completa el paso 6 de la guía.'
+        : min > 60 ? `La última ejecución fue el ${M.fechaHora(r)}. Debería correr cada 10 minutos: revisa Apps Script.`
+          : `Funcionando. Última ejecución: ${min < 1 ? 'hace un momento' : `hace ${plural(min, 'minuto', 'minutos')}`}.`),
+      r && h('p', null, S.robot.ultimoRespaldo ? `Último respaldo en tu Google Drive: ${M.fechaHora(S.robot.ultimoRespaldo)}.` : 'Todavía no hay respaldo en Google Drive.'));
+}
+
 function vistaConfig() {
   const c = S.config;
   const contacto = camposContacto(c), acreedor = camposAcreedor(c);
@@ -516,7 +525,6 @@ function vistaConfig() {
     ? h('div.fila', null, h('span', null, a.asunto), h('span', null, a.ok ? 'Enviado' : 'Falló'),
       h('small', null, `${M.fechaHora(a.en)}, ${a.canal}${a.ok ? '' : ': ' + a.error}`))
     : h('div.fila', null, 'Todavía no se han enviado avisos.')))), (e) => avisos.replaceChildren(h('li', null, h('div.fila', null, explicar(e)))));
-  const r = S.robot && S.robot.ultimaEjecucion, min = r ? Math.round((Date.now() - r) / 60000) : null;
   return [
     h('form.hoja.formulario', { id: 'form-config', onsubmit: (ev) => { ev.preventDefault(); hacer(guardar, error, async () => {
       const nuevo = { ...c, ...acreedor.leer(), ...contacto.leer(), canales: Object.fromEntries(Object.entries(canales).map(([k, x]) => [k, x.checked])) };
@@ -533,9 +541,7 @@ function vistaConfig() {
       marca('Correo (gratis)', canales.correo), marca('WhatsApp automático (requiere cuenta de Meta, guía)', canales.whatsapp), marca('SMS (requiere cuenta de Twilio, guía)', canales.sms)),
     error, guardar),
     h('section.seccion', null, h('h2', null, 'Cierre y avisos automáticos'),
-      h('p' + (min === null || min > 60 ? '.error' : ''), null, min === null ? 'Aún no se ha ejecutado. Completa el paso 6 de la guía.'
-        : min > 60 ? `La última ejecución fue el ${M.fechaHora(r)}. Debería correr cada 10 minutos: revisa Apps Script.`
-          : `Funcionando. Última ejecución: ${min < 1 ? 'hace un momento' : `hace ${plural(min, 'minuto', 'minutos')}`}.`), avisos)];
+      estadoRobot(), avisos)];
 }
 
 /* ---------- Primera vez ---------- */
