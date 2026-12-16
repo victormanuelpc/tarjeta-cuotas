@@ -101,6 +101,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .l-pagada { background: var(--sello-claro); color: var(--sello); border-radius: 50%; }
 .l-revision { background: var(--ocre-claro); color: var(--ocre); border-style: dashed !important; }
 .l-sigue { color: var(--verde); } .l-recargo { color: var(--rojo); background: var(--rojo-claro); }
+.partes { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; padding: .8rem 1.25rem; border-top: 1px solid var(--linea); }
+.partes dt { color: var(--suave); font-size: .9rem; }
+.partes dd { font-weight: 650; overflow-wrap: anywhere; }
 @media (min-width: 820px) {
   .tarjeta-arriba { grid-template-columns: 1.15fr 1fr; }
   .datos { border-top: 0; border-left: 1px solid var(--linea); }

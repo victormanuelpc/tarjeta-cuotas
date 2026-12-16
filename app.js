@@ -224,7 +224,10 @@ function piezaTarjeta() {
       h('span', null, h('i.l-pagada'), 'Pagada'),
       revision > 0 && h('span', null, h('i.l-revision'), 'En revisión'),
       e.saldo > 0 && h('span', null, h('i.l-sigue'), 'La que sigue'),
-      total > base && h('span', null, h('i.l-recargo'), 'Agregada por penalización')));
+      total > base && h('span', null, h('i.l-recargo'), 'Agregada por penalización')),
+    h('dl.partes', null,
+      h('div', null, h('dt', null, 'Acreedor'), h('dd', null, c.nombreCompletoAcreedor || c.nombreAcreedor)),
+      h('div', null, h('dt', null, 'Deudor'), h('dd', null, c.nombreCompletoDeudor || c.nombreDeudor))));
 }
 
 function piezaPeriodo(...botones) {
@@ -475,14 +478,15 @@ function escribirWhatsApp() {
 }
 
 function camposContacto(c) {
-  const nombre = h('input', { type: 'text', required: true, value: c.nombreDeudor || '' });
+  const completo = h('input', { type: 'text', required: true, maxLength: 80, value: c.nombreCompletoDeudor || c.nombreDeudor || '' });
+  const nombre = h('input', { type: 'text', required: true, maxLength: 40, value: c.nombreDeudor || '' });
   const correo = h('input', { type: 'email', required: true, value: c.correoDeudor || '' });
   const cel = h('input', { type: 'tel', required: true, value: c.celularDeudor || '' });
   return {
-    els: [campo('Nombre', nombre), h('div.dupla', null,
+    els: [h('div.dupla', null, campo('Nombre completo', completo), campo('Nombre en los mensajes', nombre)), h('div.dupla', null,
       campo('Correo', correo, 'Con este correo entra a la aplicación.'), campo('Celular', cel, 'Con indicativo, por ejemplo +57 300 1234567.'))],
     leer() {
-      const r = { nombreDeudor: nombre.value.trim(), correoDeudor: correo.value.trim().toLowerCase(), celularDeudor: cel.value.trim() };
+      const r = { nombreCompletoDeudor: completo.value.trim(), nombreDeudor: nombre.value.trim(), correoDeudor: correo.value.trim().toLowerCase(), celularDeudor: cel.value.trim() };
       if (r.correoDeudor === datos.miCorreo()) throw new Error('El correo del deudor debe ser distinto del tuyo.');
       if (r.celularDeudor.replace(/\D/g, '').length < 10) throw new Error('Revisa el celular: faltan dígitos.');
       return r;
@@ -490,9 +494,18 @@ function camposContacto(c) {
   };
 }
 
+function camposAcreedor(c) {
+  const completo = h('input', { type: 'text', required: true, maxLength: 80, value: c.nombreCompletoAcreedor || c.nombreAcreedor || '' });
+  const nombre = h('input', { type: 'text', required: true, maxLength: 40, value: c.nombreAcreedor || '' });
+  return {
+    els: h('div.dupla', null, campo('Tu nombre completo', completo), campo('Tu nombre en los mensajes', nombre)),
+    leer: () => ({ nombreCompletoAcreedor: completo.value.trim(), nombreAcreedor: nombre.value.trim() })
+  };
+}
+
 function vistaConfig() {
   const c = S.config;
-  const contacto = camposContacto(c);
+  const contacto = camposContacto(c), acreedor = camposAcreedor(c);
   const tasa = h('input', { type: 'number', min: 0, max: 10, step: 0.01, required: true, value: String(S.e.porcentaje) });
   const canal = (k) => h('input', { type: 'checkbox', checked: !!(c.canales && c.canales[k]) });
   const canales = { correo: canal('correo'), whatsapp: canal('whatsapp'), sms: canal('sms') };
@@ -506,13 +519,14 @@ function vistaConfig() {
   const r = S.robot && S.robot.ultimaEjecucion, min = r ? Math.round((Date.now() - r) / 60000) : null;
   return [
     h('form.hoja.formulario', { id: 'form-config', onsubmit: (ev) => { ev.preventDefault(); hacer(guardar, error, async () => {
-      const nuevo = { ...c, ...contacto.leer(), canales: Object.fromEntries(Object.entries(canales).map(([k, x]) => [k, x.checked])) };
+      const nuevo = { ...c, ...acreedor.leer(), ...contacto.leer(), canales: Object.fromEntries(Object.entries(canales).map(([k, x]) => [k, x.checked])) };
       const pct = Number(tasa.value);
       if (pct !== S.e.porcentaje) nuevo.tasas = [...c.tasas, { desde: Date.now(), porcentaje: pct }];
       await datos.guardarConfig(nuevo, c.correoDeudor);
       avisar('Cambios guardados.');
     }); } },
-    h('fieldset', null, h('legend', null, 'Datos de contacto'), contacto.els),
+    h('fieldset', null, h('legend', null, `Datos de ${c.nombreDeudor}`), contacto.els),
+    h('fieldset', null, h('legend', null, 'Tus datos'), acreedor.els),
     h('fieldset', null, h('legend', null, 'Penalización'),
       campo('Porcentaje sobre el saldo', tasa, 'Se aplica desde el próximo cierre. Los cierres anteriores no cambian.')),
     h('fieldset', null, h('legend', null, `Avisos automáticos a ${c.nombreDeudor}`),
@@ -526,8 +540,7 @@ function vistaConfig() {
 
 /* ---------- Primera vez ---------- */
 function pantallaPuestaEnMarcha() {
-  const mio = h('input', { type: 'text', required: true });
-  const contacto = camposContacto({});
+  const acreedor = camposAcreedor({}), contacto = camposContacto({});
   const deuda = campoPesos(3500000), cuota = campoPesos(50000);
   const inicio = h('input', { type: 'date', required: true, value: '2026-12-14' });
   const tasa = h('input', { type: 'number', min: 0, max: 10, step: 0.01, required: true, value: '2.5' });
@@ -540,7 +553,7 @@ function pantallaPuestaEnMarcha() {
   pintar(barra('Puesta en marcha'), h('main.pagina', { id: 'puesta' },
     h('form.hoja.formulario', { onsubmit: (ev) => { ev.preventDefault(); hacer(enviar, error, async () => {
       const c = {
-        ...contacto.leer(), nombreAcreedor: mio.value.trim(), correoAcreedor: datos.miCorreo(),
+        ...acreedor.leer(), ...contacto.leer(), correoAcreedor: datos.miCorreo(),
         deudaInicial: soloDigitos(deuda.value), cuota: soloDigitos(cuota.value), fechaInicio: inicio.value,
         tasas: [{ desde: 0, porcentaje: Number(tasa.value) }], canales: { correo: true, whatsapp: false, sms: false },
         urlApp: location.origin + location.pathname
@@ -560,7 +573,7 @@ function pantallaPuestaEnMarcha() {
     }); } },
     h('p', null, 'Completa estos datos una sola vez. La deuda, la cuota y la fecha de inicio no se podrán cambiar después.'),
     h('fieldset', null, h('legend', null, 'Acuerdo'),
-      campo('Tu nombre', mio, 'Como aparecerá en los mensajes.'),
+      acreedor.els,
       h('div.dupla', null, campo('Deuda inicial', deuda), campo('Cuota de cada lunes', cuota), campo('Primera cuota', inicio), campo('Penalización (%)', tasa))),
     h('fieldset', null, h('legend', null, 'Quien debe'), contacto.els),
     h('fieldset', null, h('legend', null, 'Primer pago'), marca('Ya se hizo el primer pago', hayPago), bloque),
